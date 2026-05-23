@@ -1,29 +1,38 @@
-const twilio = require('twilio');
+const axios = require('axios');
 require('dotenv').config();
 
-const client = twilio(process.env.TWILIO_ACCOUNT_SID, process.env.TWILIO_AUTH_TOKEN);
+const BASE_URL = `https://api.green-api.com/waInstance${process.env.GREEN_API_ID}`;
+const TOKEN = process.env.GREEN_API_TOKEN;
+
+function formatNumber(number) {
+  // Convert whatsapp:+972XXXXXXXXX or +972XXXXXXXXX to 972XXXXXXXXX@c.us
+  return number
+    .replace('whatsapp:', '')
+    .replace('+', '')
+    .replace(/-/g, '') + '@c.us';
+}
 
 async function sendMessage(to, body) {
   try {
-    await client.messages.create({
-      from: process.env.TWILIO_WHATSAPP_NUMBER,
-      to,
-      body,
+    const chatId = to.includes('@c.us') ? to : formatNumber(to);
+    await axios.post(`${BASE_URL}/sendMessage/${TOKEN}`, {
+      chatId,
+      message: body,
     });
   } catch (err) {
-    console.error('Twilio send error:', err.message);
+    console.error('Green API send error:', err.response?.data || err.message);
   }
 }
 
-// Send to owner's personal chat
 async function sendToOwner(body) {
-  return sendMessage(process.env.OWNER_PHONE, body);
+  const ownerNumber = process.env.OWNER_PHONE
+    .replace('whatsapp:', '')
+    .replace('+', '') + '@c.us';
+  return sendMessage(ownerNumber, body);
 }
 
-// Send to a specific number (family member or group)
 async function sendToNumber(number, body) {
-  const to = number.startsWith('whatsapp:') ? number : `whatsapp:${number}`;
-  return sendMessage(to, body);
+  return sendMessage(number, body);
 }
 
 module.exports = { sendMessage, sendToOwner, sendToNumber };
